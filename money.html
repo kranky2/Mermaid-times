@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Shell Shop</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>
+:root{--accent:#B98A15;--accent-deep:#7A5A12;--accent-tint:#FFF1D6}
+.purse{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;min-height:64px;max-width:330px}
+.tray{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tray button,.paid button{border:0;background:transparent;cursor:pointer;padding:2px;border-radius:12px}
+.tray button:active{transform:scale(.94)}
+.paybox{background:var(--card);border:3px dashed #D9C08A;border-radius:18px;min-height:76px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.paybox .paid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.paybox .sum{font-weight:800;font-size:15px;color:var(--ink-soft)}
+.tag-price{font-family:var(--display);font-weight:800;font-size:30px;background:var(--sand);color:var(--sand-ink);border-radius:14px;padding:4px 14px}
+</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick, shuffle} = Lagoon;
+/* Singapore money, in cents */
+const COINS = [5, 10, 20, 50, 100], NOTES = [200, 500, 1000, 5000];
+const NOTE_COL = {200:['#8E5BB5','#E9DDF5'], 500:['#3E8E4F','#DDF0DF'], 1000:['#C0392B','#F7DEDA'], 5000:['#2E6DA4','#DCE9F6']};
+const fmt = c => c >= 100 ? '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100) : c + '¢';
+const dollars = c => '$' + (c / 100).toFixed(2);
+function coin(c, s){
+  const r = {5:15, 10:17, 20:19, 50:22, 100:23}[c], gold = c === 5 || c === 100, d = (r + 2) * 2 * (s || 1);
+  const fill = gold ? '#F2C94C' : '#D7DEE3', edge = gold ? '#B98A15' : '#93A3AE';
+  return `<svg width="${d}" height="${d}" viewBox="0 0 ${(r + 2) * 2} ${(r + 2) * 2}" aria-label="${c === 100 ? '1 dollar coin' : c + ' cent coin'}" role="img"><circle cx="${r + 2}" cy="${r + 2}" r="${r}" fill="${fill}" stroke="${edge}" stroke-width="2.5"/><circle cx="${r + 2}" cy="${r + 2}" r="${r - 4}" fill="none" stroke="${edge}" stroke-width="1" opacity=".6"/><text x="${r + 2}" y="${r + 7}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="${c === 100 ? 13 : 12}" fill="#123B57">${c === 100 ? '$1' : c + '¢'}</text></svg>`;
+}
+function note(c, s){
+  const [dark, light] = NOTE_COL[c], w = 74 * (s || 1), h = 40 * (s || 1);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 74 40" aria-label="${c / 100} dollar note" role="img"><rect x="1" y="1" width="72" height="38" rx="5" fill="${light}" stroke="${dark}" stroke-width="2"/><rect x="5" y="5" width="22" height="30" rx="3" fill="${dark}" opacity=".25"/><text x="50" y="26" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="17" fill="${dark}">$${c / 100}</text></svg>`;
+}
+const piece = (c, s) => c >= 200 ? note(c, s) : coin(c, s);
+const purse = items => `<div class="purse">${items.slice().sort((a, b) => b - a).map(c => piece(c)).join('')}</div>`;
+
+/* ---------- modes ---------- */
+function countMode(p){
+  if (!p){
+    const kind = pick(['cents', 'cents', 'dollars', 'mixed']);
+    let items = [];
+    if (kind === 'cents'){ do { items = Array.from({length:rint(3, 6)}, () => pick([5, 10, 20, 50])); } while (items.reduce((a, b) => a + b, 0) > 100); }
+    else if (kind === 'dollars'){ do { items = Array.from({length:rint(3, 6)}, () => pick([100, 200, 500, 1000, 5000])); } while (items.reduce((a, b) => a + b, 0) > 10000); }
+    else { items = Array.from({length:rint(1, 3)}, () => pick([100, 200, 500, 1000])).concat(Array.from({length:rint(2, 4)}, () => pick([5, 10, 20, 50]))); }
+    p = {kind, items};
+  }
+  const t = p.items.reduce((a, b) => a + b, 0);
+  const q = {params:p, label:'Count ' + fmt(t), art:purse(p.items), ask:'How much money is there?', type:'boxes', hint:'Start with the biggest one, then count on.'};
+  if (t % 100 === 0) q.boxes = [{pre:'$', ans:t / 100, max:3}];
+  else if (t < 100) q.boxes = [{ans:t, post:'¢', max:3}];
+  else q.boxes = [{pre:'$', ans:Math.floor(t / 100), max:3}, {pre:'.', ans:String(t % 100).padStart(2, '0'), exact:true, max:2}];
+  const order = p.items.slice().sort((a, b) => b - a), run = []; let s = 0; order.forEach(c => { s += c; run.push(fmt(s)); });
+  q.explain = `Count on from the biggest: ${run.join(', ')}. It is <b>${t >= 100 && t % 100 ? dollars(t) : fmt(t)}</b>.`;
+  q.explainRight = `That’s ${t >= 100 && t % 100 ? dollars(t) : fmt(t)}.`;
+  return q;
+}
+function payMode(p){
+  if (!p){
+    const big = Math.random() < 0.45;
+    p = {price: big ? rint(2, 40) * 100 + pick([0, 0, 50]) : rint(3, 19) * 5};
+  }
+  const price = p.price;
+  const tray = price >= 100 ? [5, 10, 20, 50, 100, 200, 500, 1000] : [5, 10, 20, 50];
+  const thing = pick(['a sea-shell necklace', 'a starfish', 'a pearl clip', 'a shell box', 'a coral bracelet']);
+  return {params:p, label:'Pay ' + (price % 100 && price > 100 ? dollars(price) : fmt(price)), ask:`Pay exactly <span class="tag-price">${price % 100 && price > 100 ? dollars(price) : fmt(price)}</span> for ${thing}.`,
+    type:'custom', hint:'Take away coins you don’t need by tapping them in the box.',
+    custom:{
+      init(q){ q.paid = []; },
+      html(q){
+        const sum = q.paid.reduce((a, b) => a + b, 0);
+        const shown = q.status === 'shown';
+        return `<div class="paybox"><span class="sum">${q.paid.length ? 'You paid ' + (sum >= 100 && sum % 100 ? dollars(sum) : fmt(sum)) : 'Tap coins and notes to pay'}</span>
+          <div class="paid">${q.paid.map((c, i) => `<button data-act="c" data-arg="out:${i}" aria-label="Take back ${fmt(c)}">${piece(c, .9)}</button>`).join('')}</div></div>
+          ${q.status === 'todo' ? `<div class="tray">${tray.map(c => `<button data-act="c" data-arg="in:${c}" aria-label="Add ${fmt(c)}">${piece(c)}</button>`).join('')}</div>` : ''}`;
+      },
+      act(q, arg){ const [k, v] = arg.split(':'); if (k === 'in' && q.paid.length < 20) q.paid.push(+v); if (k === 'out') q.paid.splice(+v, 1); },
+      check(q){ if (!q.paid.length) return null; return q.paid.reduce((a, b) => a + b, 0) === price; },
+      reveal(q){ let left = price; q.paid = []; tray.slice().reverse().forEach(c => { while (left >= c){ q.paid.push(c); left -= c; } }); },
+      incomplete:'<b>Tap some coins or notes first.</b>'
+    },
+    explain:'One way to pay: biggest first, then smaller ones to make it exact.', explainRight:'Exactly right!'};
+}
+function convertMode(p){
+  if (!p) p = {c: rint(1, 9) * 100 + rint(1, 19) * 5, dir: pick(['toC', 'toD'])};
+  const c = p.c, d = Math.floor(c / 100), cc = String(c % 100).padStart(2, '0');
+  if (p.dir === 'toC') return {params:p, label:`${dollars(c)} in cents`, ask:`<span class="tag-price">${dollars(c)}</span> = how many cents?`, type:'boxes', boxes:[{ans:c, post:'¢', max:4}],
+    hint:'$1 is 100¢.', explain:`$${d} is ${d * 100}¢, and ${Number(cc)}¢ more makes <b>${c}¢</b>.`, explainRight:`${dollars(c)} = ${c}¢.`};
+  return {params:p, label:`${c}¢ in dollars`, ask:`<span class="tag-price">${c}¢</span> = how many dollars?`, type:'boxes', boxes:[{pre:'$', ans:d, max:2}, {pre:'.', ans:cc, exact:true, max:2}],
+    hint:'100¢ is $1.', explain:`${d * 100}¢ is $${d}, so ${c}¢ is <b>${dollars(c)}</b>.`, explainRight:`${c}¢ = ${dollars(c)}.`};
+}
+const NAMES = ['Mia', 'Zara', 'Kai', 'Lily', 'Nora', 'Ben', 'Ella', 'Ryan'];
+function storyMode(p){
+  if (!p){
+    const unit = pick(['c', 'd']), type = pick(['left', 'total', 'more']);
+    if (unit === 'c'){ const a = rint(4, 18) * 5, b = rint(2, 14) * 5; p = {unit, type, a: type === 'left' ? Math.max(a, b) + rint(2, 6) * 5 : a, b, n:pick(NAMES)}; }
+    else { const a = rint(12, 80), b = rint(5, 40); p = {unit, type, a: type === 'left' ? Math.max(a, b) + rint(3, 30) : a, b, n:pick(NAMES)}; }
+    if ((p.unit === 'c' && p.type !== 'left' && p.a + p.b > 100)) p.a = 100 - p.b - 5;
+  }
+  const u = v => p.unit === 'c' ? v + '¢' : '$' + v;
+  let story, ans, how;
+  if (p.type === 'left'){ story = `${p.n} has ${u(p.a)}. She buys a shell for ${u(p.b)}. How much money does she have left?`; ans = p.a - p.b; how = `${u(p.a)} − ${u(p.b)} = <b>${u(ans)}</b>`; }
+  else if (p.type === 'total'){ story = `A starfish costs ${u(p.a)}. A crab toy costs ${u(p.b)}. How much do they cost altogether?`; ans = p.a + p.b; how = `${u(p.a)} + ${u(p.b)} = <b>${u(ans)}</b>`; }
+  else { story = `A pearl clip costs ${u(p.a)}. A necklace costs ${u(p.b)} more than the clip. How much is the necklace?`; ans = p.a + p.b; how = `${u(p.a)} + ${u(p.b)} = <b>${u(ans)}</b>`; }
+  return {params:p, label:story.split('.')[0].slice(0, 34) + '…', story, speak:story, type:'boxes',
+    boxes:[p.unit === 'c' ? {ans, post:'¢', max:3} : {pre:'$', ans, max:3}], hint: p.type === 'left' ? 'Left means take away.' : 'Altogether and more than mean add.', explain:how, explainRight:how};
+}
+function compareMode(p){
+  if (!p){ const base = rint(1, 8) * 100 + rint(1, 19) * 5; p = {vals: shuffle([base, base + pick([5, 10, 50, 100]), base - pick([5, 10, 45])]).slice(0, 3), want:pick(['most', 'least'])}; }
+  const forms = p.vals.map((c, i) => i % 2 ? c + '¢' : dollars(c));
+  const target = p.want === 'most' ? Math.max(...p.vals) : Math.min(...p.vals);
+  return {params:p, label:`Which is ${p.want === 'most' ? 'more' : 'less'}?`, ask:`Which is the ${p.want === 'most' ? 'most' : 'least'} money?`, type:'choice', cols:1,
+    choices:p.vals.map((c, i) => ({html:forms[i], ok:c === target})), hint:'Change them all to cents first.',
+    explain:p.vals.map((c, i) => `${forms[i]} = ${c}¢`).join(', ') + `. The ${p.want} is <b>${forms[p.vals.indexOf(target)]}</b>.`, explainRight:''};
+}
+
+Lagoon.game({topic:'money', title:'Shell Shop', sub:'Singapore coins and notes', mixIcon:'$',
+  brand:`<svg width="92" height="70" viewBox="0 0 92 70" aria-hidden="true"><path d="M8 34c0-17 17-28 38-28s38 11 38 28z" fill="#F7D6E0"/><path d="M46 6v28M28 10l8 24M64 10l-8 24M14 22l18 12M78 22l-18 12" stroke="#E58FB0" stroke-width="2.5"/><circle cx="30" cy="52" r="14" fill="#F2C94C" stroke="#B98A15" stroke-width="2.5"/><text x="30" y="57" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#123B57">$1</text><circle cx="58" cy="54" r="11" fill="#D7DEE3" stroke="#93A3AE" stroke-width="2.5"/><text x="58" y="58" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="10" fill="#123B57">50¢</text></svg>`,
+  modes:[
+    {id:'count', name:'Count the money', desc:'Coins and notes · $ and ¢', icon:'¢', make:countMode},
+    {id:'pay', name:'Pay exactly', desc:'Tap coins and notes to pay', icon:'$', make:payMode},
+    {id:'convert', name:'Dollars and cents', desc:'$2.35 = 235¢', icon:'⇄', make:convertMode},
+    {id:'story', name:'Shopping stories', desc:'Change, totals and more than', icon:'?', make:storyMode},
+    {id:'compare', name:'Which is more?', desc:'Compare amounts', icon:'>', make:compareMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

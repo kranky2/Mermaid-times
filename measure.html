@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Measuring Reef</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>:root{--accent:#3E8E4F;--accent-deep:#2A6537;--accent-tint:#DDF0DF}</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick, shuffle} = Lagoon;
+const T = (x, y, s, size, extra) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="${size || 12}" fill="#123B57" ${extra || ''}>${s}</text>`;
+
+function ruler(start, len){
+  const px = 19, x0 = 12, W = x0 * 2 + 15 * px;
+  const thing = pick(['#E8735E', '#2FA3A8', '#9A7BE0', '#F2B630']);
+  let s = `<svg width="${W}" height="112" viewBox="0 0 ${W} 112" role="img" aria-label="Ruler from 0 to 15 centimetres">`;
+  const a = x0 + start * px, b = x0 + (start + len) * px;
+  s += `<path d="M${a} 34 q${(b - a) / 2} -16 ${b - a - 14} 0 l14 -10 v20 l-14 -10 q${-(b - a - 14) / 2} 16 ${-(b - a - 14)} 0z" fill="${thing}" stroke="#123B57" stroke-width="2"/><circle cx="${a + 9}" cy="31" r="2.5" fill="#123B57"/>`;
+  s += `<line x1="${a}" y1="20" x2="${a}" y2="58" stroke="#123B57" stroke-dasharray="3 3"/><line x1="${b}" y1="20" x2="${b}" y2="58" stroke="#123B57" stroke-dasharray="3 3"/>`;
+  s += `<rect x="2" y="58" width="${W - 4}" height="50" rx="4" fill="#FFF1D6" stroke="#B98A15" stroke-width="2"/>`;
+  for (let i = 0; i <= 15; i++){ const x = x0 + i * px; s += `<line x1="${x}" y1="58" x2="${x}" y2="76" stroke="#123B57" stroke-width="2"/>${T(x, 92, i, 12)}`; if (i < 15) s += `<line x1="${x + px / 2}" y1="58" x2="${x + px / 2}" y2="68" stroke="#123B57" stroke-width="1"/>`; }
+  return s + T(W - 18, 104, 'cm', 10) + '</svg>';
+}
+function dial(val, max, step, label){
+  const W = 220, c = 110, r = 86;
+  let s = `<svg width="${W}" height="200" viewBox="0 0 ${W} 200" role="img" aria-label="Weighing scale"><rect x="40" y="172" width="140" height="22" rx="6" fill="#B9CAD3"/><circle cx="${c}" cy="${c - 10}" r="${r + 8}" fill="#123B57"/><circle cx="${c}" cy="${c - 10}" r="${r}" fill="#fff"/>`;
+  const marks = max / step;
+  for (let i = 0; i < marks; i++){
+    const a = (i / marks) * 2 * Math.PI, x1 = c + (r - 2) * Math.sin(a), y1 = c - 10 - (r - 2) * Math.cos(a), big = i % (marks / (max >= 10 ? 10 : 5)) === 0 || marks <= 10;
+    const x2 = c + (r - (big ? 16 : 9)) * Math.sin(a), y2 = c - 10 - (r - (big ? 16 : 9)) * Math.cos(a);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#123B57" stroke-width="${big ? 2.5 : 1.2}"/>`;
+    if (big){ const tx = c + (r - 30) * Math.sin(a), ty = c - 10 - (r - 30) * Math.cos(a) + 4; s += T(tx.toFixed(1), ty.toFixed(1), i * step, 12); }
+  }
+  const a = (val / max) * 2 * Math.PI;
+  s += `<line x1="${c}" y1="${c - 10}" x2="${(c + (r - 12) * Math.sin(a)).toFixed(1)}" y2="${(c - 10 - (r - 12) * Math.cos(a)).toFixed(1)}" stroke="#C9452F" stroke-width="4" stroke-linecap="round"/><circle cx="${c}" cy="${c - 10}" r="5" fill="#C9452F"/>`;
+  return s + T(c, c + 22, label, 13) + '</svg>';
+}
+function jug(val, max){
+  const W = 180, H = 220, top = 20, bot = 196, x1 = 40, x2 = 130, per = (bot - top) / max;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Measuring jug">`;
+  s += `<rect x="${x1}" y="${bot - val * per}" width="${x2 - x1}" height="${val * per}" fill="#7FC8E8"/>`;
+  s += `<path d="M${x1} ${top - 8}v${bot - top + 8}h${x2 - x1}v${-(bot - top + 8)}" fill="none" stroke="#123B57" stroke-width="3"/><path d="M${x2} 40q34 0 34 40t-34 40" fill="none" stroke="#123B57" stroke-width="3"/>`;
+  for (let i = 1; i <= max; i++){ const y = bot - i * per; s += `<line x1="${x1}" y1="${y}" x2="${x1 + (i % 2 ? 14 : 22)}" y2="${y}" stroke="#123B57" stroke-width="2"/>`; if (i % 2 === 0 || max <= 5) s += `<text x="${x1 - 8}" y="${y + 4}" text-anchor="end" font-family="Nunito" font-weight="800" font-size="12" fill="#123B57">${i} ℓ</text>`; }
+  return s + '</svg>';
+}
+
+function rulerMode(p){
+  if (!p) p = {start:pick([0, 0, rint(1, 4)]), len:rint(3, 10)};
+  return {params:p, label:`Length ${p.len} cm${p.start ? ' (not from 0)' : ''}`, art:ruler(p.start, p.len), ask:'How long is it?', type:'boxes', boxes:[{ans:p.len, post:'cm', max:2}],
+    hint:p.start ? 'Careful: it does not start at 0! Count the centimetres from where it starts.' : 'Read the number where it ends.',
+    explain:p.start ? `It starts at ${p.start} and ends at ${p.start + p.len}. ${p.start + p.len} − ${p.start} = <b>${p.len} cm</b>.` : `It starts at 0 and ends at <b>${p.len} cm</b>.`, explainRight:`${p.len} cm.`};
+}
+function scaleMode(p){
+  if (!p){ const kind = pick(['g', 'kg']); p = kind === 'g' ? {kind, v:rint(1, 9) * 100} : {kind, v:rint(1, 9)}; }
+  const isG = p.kind === 'g', max = isG ? 1000 : 10, step = isG ? 100 : 1;
+  const thing = isG ? pick(['a bag of shells', 'a box of pearls', 'some sea grapes']) : pick(['a watermelon', 'a bag of sand', 'a big pumpkin']);
+  return {params:p, label:`Scale shows ${p.v} ${p.kind}`, art:dial(p.v, max, step, isG ? 'grams (g)' : 'kilograms (kg)'), ask:`How heavy is ${thing}?`, type:'boxes', boxes:[{ans:p.v, post:p.kind, max:4}],
+    hint:`Each small mark is ${step} ${p.kind}. Find where the red pointer stops.`, explain:`The pointer is at <b>${p.v} ${p.kind}</b>.`, explainRight:`${p.v} ${p.kind}.`};
+}
+function jugMode(p){
+  if (!p) p = {max:pick([5, 10]), v:0}; if (!p.v) p.v = rint(1, p.max - 1);
+  return {params:p, label:`Jug shows ${p.v} ℓ`, art:jug(p.v, p.max), ask:'How much water is in the jug?', type:'boxes', boxes:[{ans:p.v, post:'ℓ', max:2}],
+    hint:'Each line is 1 litre. Count up from the bottom.', explain:`The water reaches the ${p.v} ℓ line: <b>${p.v} ℓ</b>.`, explainRight:`${p.v} litres.`};
+}
+const UNITS = [['a pencil', 'cm', 'm', 'length'], ['a swimming pool', 'm', 'cm', 'length'], ['your finger', 'cm', 'm', 'length'], ['a running track', 'm', 'cm', 'length'], ['a whale', 'm', 'cm', 'length'], ['a crayon', 'cm', 'm', 'length'],
+  ['a strawberry', 'g', 'kg', 'mass'], ['a sack of rice', 'kg', 'g', 'mass'], ['a feather', 'g', 'kg', 'mass'], ['a dog', 'kg', 'g', 'mass'], ['an eraser', 'g', 'kg', 'mass'], ['a baby', 'kg', 'g', 'mass']];
+function unitMode(p){
+  if (!p) p = {i:rint(0, UNITS.length - 1)};
+  const [thing, good, bad, what] = UNITS[p.i];
+  return {params:p, label:`Unit for ${thing}`, ask:`Which unit would you use to measure the ${what === 'length' ? 'length' : 'mass'} of ${thing}?`, type:'choice', keep:true,
+    choices:[good, bad].sort().map(u => ({html:u === 'cm' ? 'centimetres (cm)' : u === 'm' ? 'metres (m)' : u === 'g' ? 'grams (g)' : 'kilograms (kg)', ok:u === good})),
+    hint: what === 'length' ? 'Small things use cm. Long things use m.' : 'Light things use g. Heavy things use kg.', explain:`${thing[0].toUpperCase() + thing.slice(1)} is ${['cm', 'g'].includes(good) ? 'small or light' : 'big or heavy'}, so use <b>${good}</b>.`, explainRight:''};
+}
+function storyMode(p){
+  if (!p){ const u = pick(['m', 'cm', 'kg', 'g', 'ℓ']), t = pick(['longer', 'total']); const big = u === 'g' ? 1000 : u === 'cm' ? 100 : 90; const a = rint(20, big - 10), b = rint(5, a - 5); p = {u, t, a, b}; }
+  const {u, t, a, b} = p, ans = t === 'total' ? a + b : a - b;
+  const word = {m:['ribbon', 'longer'], cm:['eel', 'longer'], kg:['bag of sand', 'heavier'], g:['shell', 'heavier'], 'ℓ':['tank of water', 'more']}[u];
+  const story = t === 'total' ? `The first ${word[0]} is ${a} ${u}. The second ${word[0]} is ${b} ${u}. What is their total ${u === 'ℓ' ? 'volume' : ['m', 'cm'].includes(u) ? 'length' : 'mass'}?`
+    : `The first ${word[0]} is ${a} ${u}. The second ${word[0]} is ${b} ${u}. How much ${word[1]} is the first one?`;
+  return {params:p, label:`${a} ${u} ${t === 'total' ? '+' : '−'} ${b} ${u}`, story, speak:story, type:'boxes', boxes:[{ans, post:u, max:4}],
+    hint:t === 'total' ? 'Total means add.' : `How much ${word[1]} means find the difference: take away.`, explain:`${a} ${t === 'total' ? '+' : '−'} ${b} = <b>${ans} ${u}</b>.`, explainRight:`${a} ${t === 'total' ? '+' : '−'} ${b} = ${ans} ${u}.`};
+}
+Lagoon.game({topic:'measure', title:'Measuring Reef', sub:'Length, mass and volume', mixIcon:'↔',
+  brand:`<svg width="140" height="44" viewBox="0 0 140 44" aria-hidden="true"><rect x="2" y="16" width="136" height="26" rx="4" fill="#FFF1D6" stroke="#B98A15" stroke-width="2"/>${[...Array(14).keys()].map(i => `<line x1="${8 + i * 10}" y1="16" x2="${8 + i * 10}" y2="${i % 5 ? 24 : 30}" stroke="#123B57" stroke-width="1.5"/>`).join('')}<path d="M10 9q30-10 60 0l8-6v12l-8-6" fill="#2FA3A8" stroke="#123B57" stroke-width="1.5"/></svg>`,
+  modes:[
+    {id:'ruler', name:'Use a ruler', desc:'Length in cm', icon:'↔', make:rulerMode},
+    {id:'scale', name:'Read the scale', desc:'Mass in g and kg', icon:'kg', make:scaleMode},
+    {id:'jug', name:'Read the jug', desc:'Volume in litres', icon:'ℓ', make:jugMode},
+    {id:'unit', name:'Which unit?', desc:'cm or m, g or kg', icon:'?', make:unitMode},
+    {id:'story', name:'Measuring stories', desc:'Totals and differences', icon:'+', make:storyMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

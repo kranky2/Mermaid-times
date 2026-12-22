@@ -124,6 +124,7 @@ button{font:inherit;color:inherit}
 </head>
 <body>
 <main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
 <script>
 (function(){
 const KEY = 'shell-sums-v1', PAGE = 10;
@@ -131,7 +132,7 @@ const COL = ['ones','tens','hundreds'];
 const PRAISE = ['Shell-ebrate!','Crab-tastic!','Fin-tastic!','Whale done!','Splash-tastic!'];
 
 /* ---------- data ---------- */
-function fresh(){ return {set:{op:'add', size:'tens', rg:'mix'}, set3:{op:'add', size:'tens'}, page:null, page3:null, stats:{}, days:{}}; }
+function fresh(){ return {set:{op:'add', size:'hundreds', rg:'mix'}, set3:{op:'add', size:'tens'}, page:null, page3:null, stats:{}, days:{}}; }
 let D = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') D = Object.assign(fresh(), s, {set:Object.assign(fresh().set, s.set || {}), set3:Object.assign(fresh().set3, s.set3 || {})}); } catch(e){}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch(e){} }
@@ -315,6 +316,7 @@ const I = {
 };
 
 /* ---------- state ---------- */
+let SUMGOAL = null;
 let screen = PG() && PG().work.some(w => w.status === 'todo') ? 'home' : 'home';
 let S = null;  /* solving: {i, active, checked, wrongCols, hint, showSteps} */
 
@@ -403,6 +405,7 @@ function homeView(){
     <p class="muted">${wk.pages} ${wk.pages === 1 ? 'page' : 'pages'} finished · ${wk.sums} sums done</p>
     ${rows.length ? rows.slice(0, 4).map(r => `<div class="hbar"><span>${r.label}</span><span class="track"><i class="${r.pct < 70 ? 'low' : ''}" style="width:${r.pct}%"></i></span><b>${r.pct}%</b></div>`).join('') + '<p class="muted" style="font-size:13px">Right first time, by kind of sum.</p>' : '<p class="muted" style="font-size:13px">After a few sums, this shows which kinds she gets right first time.</p>'}
   </div>
+  <a class="menu" href="words.html" style="box-shadow:0 5px 0 #D9CCF2;text-decoration:none;color:inherit"><span class="ico" style="background:#EEE8FA;color:#4E3290">▭</span><span class="txt"><span class="name">Word problems</span><span class="desc">Bar models, one and two steps</span></span></a>
   <a class="link-btn" href="./">Mermaid Times</a>`;
 }
 
@@ -473,6 +476,7 @@ function check(){
   const today = dayKey(); const r = D.days[today] || (D.days[today] = {pages:0, sums:0});
   if (!wrong.length){
     w.status = w.tries === 1 ? 'right' : 'fixed';
+    if (window.Lagoon) Lagoon.tally('sums', w.tries === 1);
     r.sums++;
     const k = statKey(p); const st = D.stats[k] || (D.stats[k] = {n:0, first:0});
     st.n++; if (w.tries === 1) st.first++;
@@ -489,13 +493,14 @@ function showMe(){
   const w = PG().work[S.i], p = PG().probs[S.i], {E} = info(p);
   w.ans = E.map(v => v === null ? '' : String(v));
   w.status = 'shown'; S.showSteps = true; S.checked = false; S.hint = ''; S.solvedNow = true;
+  if (window.Lagoon) Lagoon.tally('sums', false);
   const today = dayKey(); const r = D.days[today] || (D.days[today] = {pages:0, sums:0}); r.sums++;
   const k = statKey(p); const st = D.stats[k] || (D.stats[k] = {n:0, first:0}); st.n++;
   save(); render();
 }
 function nextSum(){
   const n = nextTodo();
-  if (n < 0){ const r = D.days[dayKey()] || (D.days[dayKey()] = {pages:0, sums:0}); r.pages++; PG().finished = true; save(); go('results'); }
+  if (n < 0){ const r = D.days[dayKey()] || (D.days[dayKey()] = {pages:0, sums:0}); r.pages++; PG().finished = true; save(); if (window.Lagoon) SUMGOAL = Lagoon.session('sums'); go('results'); }
   else openSum(n);
 }
 

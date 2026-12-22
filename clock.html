@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Tide Clock</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>
+:root{--accent:#2E6DA4;--accent-deep:#1D4E80;--accent-tint:#DCE9F6}
+.digital{font-family:var(--display);font-weight:800;font-size:34px;background:var(--ink);color:#9FF0E4;border-radius:14px;padding:2px 16px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.times{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center}
+.times .lab{font-size:13px;font-weight:800;color:var(--ink-soft);text-align:center}
+.setgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.setgrid .grp{background:var(--card);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.setgrid .grp b{font-size:13px;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick} = Lagoon;
+const pad2 = n => String(n).padStart(2, '0');
+const tstr = (h, m) => `${h}:${pad2(m)}`;
+function clockSvg(h, m, size){
+  size = size || 210;
+  let s = `<svg width="${size}" height="${size}" viewBox="0 0 200 200" role="img" aria-label="Clock face"><circle cx="100" cy="100" r="94" fill="#fff" stroke="#2E6DA4" stroke-width="6"/>`;
+  for (let i = 0; i < 60; i++){ const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 84 : 78, x1 = 100 + r1 * Math.sin(a), y1 = 100 - r1 * Math.cos(a), x2 = 100 + 89 * Math.sin(a), y2 = 100 - 89 * Math.cos(a);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#123B57" stroke-width="${i % 5 ? 1.2 : 3}"/>`; }
+  for (let n = 1; n <= 12; n++){ const a = n * 30 * Math.PI / 180; s += `<text x="${(100 + 64 * Math.sin(a)).toFixed(1)}" y="${(100 - 64 * Math.cos(a) + 7).toFixed(1)}" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="20" fill="#123B57">${n}</text>`; }
+  const ha = ((h % 12) + m / 60) * 30 * Math.PI / 180, ma = m * 6 * Math.PI / 180;
+  s += `<line x1="100" y1="100" x2="${(100 + 44 * Math.sin(ha)).toFixed(1)}" y2="${(100 - 44 * Math.cos(ha)).toFixed(1)}" stroke="#C9452F" stroke-width="8" stroke-linecap="round"/>`;
+  s += `<line x1="100" y1="100" x2="${(100 + 74 * Math.sin(ma)).toFixed(1)}" y2="${(100 - 74 * Math.cos(ma)).toFixed(1)}" stroke="#123B57" stroke-width="5" stroke-linecap="round"/>`;
+  return s + `<circle cx="100" cy="100" r="6" fill="#123B57"/></svg>`;
+}
+const hint = 'The short red hand shows the hour. The long hand shows the minutes: count on in fives at each number.';
+function readExplain(h, m){
+  const prevHour = h;
+  return `The short hand is just past <b>${prevHour}</b>. The long hand is at ${m} minutes${m % 5 === 0 ? ` (${m / 5} fives)` : ` (${Math.floor(m / 5)} fives = ${Math.floor(m / 5) * 5}, and ${m % 5} more)`}. So it is <b>${tstr(h, m)}</b>.`;
+}
+function readMode(p){
+  if (!p){ const step = pick([5, 5, 1, 1, 15]); p = {h:rint(1, 12), m:rint(0, 59 / step | 0) * step}; if (p.m > 59) p.m = 55; }
+  return {params:p, label:'Read ' + tstr(p.h, p.m), art:clockSvg(p.h, p.m), ask:'What time is it?', type:'boxes',
+    boxes:[{ans:p.h, max:2}, {pre:':', ans:pad2(p.m), exact:true, max:2}], hint, explain:readExplain(p.h, p.m), explainRight:`It is ${tstr(p.h, p.m)}.`};
+}
+function setMode(p){
+  if (!p) p = {h:rint(1, 12), m:pick([rint(0, 11) * 5, rint(0, 59)])};
+  return {params:p, label:'Set ' + tstr(p.h, p.m), ask:`Set the clock to <span class="digital">${tstr(p.h, p.m)}</span>`, type:'custom',
+    art:q => clockSvg(q.ch, q.cm), hint:'Move the long hand to the minutes first, then check the short hand is near the right hour.',
+    custom:{
+      init(q){ q.ch = 12; q.cm = 0; },
+      html(q){ if (q.status !== 'todo') return ''; return `<div class="setgrid"><div class="grp"><b>Hour (short hand)</b><div class="tool"><button data-act="c" data-arg="h:-1" aria-label="Hour back">− 1</button><button data-act="c" data-arg="h:1" aria-label="Hour forward">+ 1</button></div></div>
+        <div class="grp"><b>Minutes (long hand)</b><div class="tool"><button data-act="c" data-arg="m:-5">− 5</button><button data-act="c" data-arg="m:-1">− 1</button><button data-act="c" data-arg="m:1">+ 1</button><button data-act="c" data-arg="m:5">+ 5</button></div></div></div>`; },
+      act(q, arg){ const [k, v] = arg.split(':'); if (k === 'h'){ q.ch = ((q.ch - 1 + +v + 12) % 12) + 1; } else { let t = q.cm + +v; if (t >= 60) t -= 60; if (t < 0) t += 60; q.cm = t; } },
+      check(q){ return q.ch === p.h && q.cm === p.m; },
+      reveal(q){ q.ch = p.h; q.cm = p.m; }
+    }, explain:`At ${tstr(p.h, p.m)} the long hand points to ${p.m} minutes and the short hand is ${p.m ? 'just past' : 'at'} ${p.h}.`, explainRight:'The clock shows ' + tstr(p.h, p.m) + '.'};
+}
+const DAY = [['wake up', 6, 45, 'am'], ['eat breakfast', 7, 10, 'am'], ['go to school', 7, 20, 'am'], ['have recess', 10, 0, 'am'], ['eat lunch', 12, 30, 'pm'], ['go swimming', 4, 0, 'pm'], ['practise piano', 5, 30, 'pm'], ['eat dinner', 7, 0, 'pm'], ['go to bed', 8, 30, 'pm'], ['go to ballet', 9, 30, 'am'], ['watch the stars', 9, 0, 'pm'], ['have a snack', 3, 15, 'pm']];
+function ampmMode(p){
+  if (!p) p = {i:rint(0, DAY.length - 1)};
+  const [what, h, m, ap] = DAY[p.i];
+  return {params:p, label:`${what} at ${tstr(h, m)}`, ask:`You ${what} at ${tstr(h, m)}. Is it am or pm?`, type:'choice', keep:true,
+    choices:[{html:`${tstr(h, m)} am`, ok:ap === 'am'}, {html:`${tstr(h, m)} pm`, ok:ap === 'pm'}],
+    hint:'am is from midnight to noon (morning). pm is from noon to midnight (afternoon and night).', explain:`You ${what} in the ${ap === 'am' ? 'morning' : h < 6 ? 'afternoon' : 'evening'}, so it is <b>${ap}</b>.`, explainRight:''};
+}
+function durMode(p){
+  if (!p){ const h = rint(7, 10), m = rint(0, 11) * 5, len = pick([rint(2, 11) * 5, rint(13, 35) * 5]); p = {h, m, len}; }
+  const end = p.h * 60 + p.m + p.len, eh = Math.floor(end / 60), em = end % 60;
+  const h12 = x => ((x - 1) % 12) + 1;
+  const sH = h12(p.h), eH = h12(eh);
+  const art = `<div class="times"><div><div class="lab">Starts</div>${clockSvg(sH, p.m, 130)}</div><div><div class="lab">Ends</div>${clockSvg(eH, em, 130)}</div></div>`;
+  const hh = Math.floor(p.len / 60), mm = p.len % 60;
+  const how = p.len < 60 ? `From ${tstr(sH, p.m)} to ${tstr(eH, em)} is <b>${p.len} min</b>.` : `From ${tstr(sH, p.m)} to ${tstr(h12(p.h + hh), p.m)} is ${hh} h. Then ${mm} min more to ${tstr(eH, em)}. So it is <b>${hh} h ${mm} min</b>.`;
+  return {params:p, label:`${tstr(sH, p.m)} to ${tstr(eH, em)}`, art, ask:`Swim class starts at ${tstr(sH, p.m)} and ends at ${tstr(eH, em)}. How long is it?`, type:'boxes',
+    boxes: p.len < 60 ? [{ans:p.len, post:'min', max:2}] : [{ans:hh, post:'h', max:1}, {ans:mm, post:'min', max:2}],
+    hint:'Count on whole hours first, then the minutes.', explain:how, explainRight: p.len < 60 ? `${p.len} min.` : `${hh} h ${mm} min.`};
+}
+function convMode(p){
+  if (!p) p = {h:rint(1, 3), m:rint(1, 11) * 5, dir:pick(['toMin', 'toHM'])};
+  const total = p.h * 60 + p.m;
+  if (p.dir === 'toMin') return {params:p, label:`${p.h} h ${p.m} min in minutes`, ask:`${p.h} h ${p.m} min = how many minutes?`, type:'boxes', boxes:[{ans:total, post:'min', max:3}],
+    hint:'1 hour is 60 minutes.', explain:`${p.h} h = ${p.h * 60} min. ${p.h * 60} + ${p.m} = <b>${total} min</b>.`, explainRight:`${total} min.`};
+  return {params:p, label:`${total} min in h and min`, ask:`${total} min = ? h ? min`, type:'boxes', boxes:[{ans:p.h, post:'h', max:1}, {ans:p.m, post:'min', max:2}],
+    hint:'Take away 60 minutes for each hour.', explain:`${total} min = ${p.h * 60} min + ${p.m} min = <b>${p.h} h ${p.m} min</b>.`, explainRight:`${p.h} h ${p.m} min.`};
+}
+Lagoon.game({topic:'time', title:'Tide Clock', sub:'Telling the time to the minute', mixIcon:'◷',
+  brand:clockSvg(10, 10, 84),
+  modes:[
+    {id:'read', name:'What time is it?', desc:'Read the clock to the minute', icon:'◷', make:readMode},
+    {id:'set', name:'Set the clock', desc:'Move the hands yourself', icon:'↻', make:setMode},
+    {id:'ampm', name:'am or pm?', desc:'Morning or afternoon and night', icon:'☼', make:ampmMode},
+    {id:'dur', name:'How long?', desc:'From start to end, in h and min', icon:'⧗', make:durMode},
+    {id:'conv', name:'Hours and minutes', desc:'1 h 20 min = 80 min', icon:'⇄', make:convMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

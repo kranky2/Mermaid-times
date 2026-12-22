@@ -151,6 +151,7 @@ button{font:inherit;color:inherit}
 </head>
 <body>
 <main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
 <script>
 (function(){
 /* CHIJ OLGC P1 English spelling list, Term 4 2026. Definitions written for a Primary 1 reader. */
@@ -318,6 +319,7 @@ function check(){
   render();
 }
 function finish(status){
+  if (window.Lagoon) Lagoon.tally('english', status === 'right');
   C.status = status;
   const s = stat(C.it.id), today = dayKey(); s.seen++; s.last = Date.now();
   if (status === 'right'){ s.right++; s.streak++; if (s.tricky){ if (!s.catchDays.includes(today)) s.catchDays.push(today); if (s.streak >= 2 && s.catchDays.length >= 2){ s.tricky = false; s.catchDays = []; } } }
@@ -365,6 +367,7 @@ function saveMarks(){
   Object.entries(DT.marks).forEach(([k, m]) => { const it = DT.items[+k], s = stat(it.id); s.seen++; s.last = Date.now();
     if (m === 'ok'){ s.right++; s.streak++; if (s.tricky){ if (!s.catchDays.includes(today)) s.catchDays.push(today); if (s.streak >= 2 && s.catchDays.length >= 2){ s.tricky = false; s.catchDays = []; } } }
     else { s.streak = 0; s.tricky = true; s.catchDays = []; } });
+  if (window.Lagoon && !DT.saved){ Object.values(DT.marks).forEach(m => Lagoon.tally('english', m === 'ok')); Lagoon.session('english'); }
   DT.saved = true; save(); render();
 }
 
@@ -424,7 +427,7 @@ document.addEventListener('click', e => {
     case 'bk': typeKey('bk'); break;
     case 'check': check(); break;
     case 'showme': finish('shown'); break;
-    case 'next': stopSpeech(); if (SES.i < SES.items.length - 1){ SES.i++; openCard(); } else go('results'); break;
+    case 'next': stopSpeech(); if (SES.i < SES.items.length - 1){ SES.i++; openCard(); } else { if (window.Lagoon) Lagoon.session('english'); go('results'); } break;
     case 'dict': startDict(); break;
     case 'dictsay': sayTest(DT.items[DT.i], D.sentence); break;
     case 'dictword': say(DT.items[DT.i].w); break;

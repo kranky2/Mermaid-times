@@ -49,3 +49,27 @@ English spelling for the P1 Term 4 list (weeks 2, 3, 4, 6, 7, 8). The next test 
 - **Read-aloud spelling (on paper):** the phone reads each item; a grown-up presses Next; answer sheet to mark at the end; ✗ goes to Tricky words.
 - **Word Explorer:** for every item, a child-friendly meaning, an example sentence, other ways to use the word, its word family, words that mean the same, opposites and a spelling tip.
 - **Tricky words:** misspelt items come back until right 2 times in a row on 2 different days.
+
+
+## Primary 2 lagoon map (Dec 2026)
+
+The home screen is now a map of P2 maths topics. Every game uses the same engine (`lagoon.js`, `lagoon.css`): 10 questions a session, two tries (first wrong shows a hint, second shows the answer), up to 3 tricky items mixed in.
+
+| Page | Game | What it covers |
+|---|---|---|
+| numbers.html | Numbers to 1000 | Place value, number words, compare and order, 1/10/100 more or less, number patterns |
+| sums.html | Shell Sums | Column + and − (now starts at hundreds), three-number stacks |
+| words.html | Word Problems | Pick the bar model, one-step and two-step problems |
+| money.html | Shell Shop | Count Singapore coins and notes, pay exact amounts, $ and ¢, money stories |
+| clock.html | Tide Clock | Read and set clocks to the minute, a.m./p.m., durations, h and min |
+| measure.html | Measuring Reef | Rulers (cm), scales (g, kg), jugs (ℓ), choosing units, measuring stories |
+| fractions.html | Kelp Cake Fractions | Name and shade fractions, compare, add and subtract like fractions, make 1 whole |
+| shapes.html | Shapes & Graphs | 2D shapes incl. semicircle and quarter circle, sides and corners, 3D solids, patterns, picture graphs with a scale |
+
+**Weekly goal (4 days, Mon to Sun):** a day counts after any finished maths game, a times-table race, 20 times-table practice questions, or an English spelling round. Chinese tingxie does not count.
+
+**Times tables:** P2 tables (2, 3, 4, 5, 10) have a gold edge; 6 to 12 are bonus. "All P2 tables" fills the mixed race.
+
+**Tricky Fish** lists tricky items from every topic, with a button to practise each topic's set (`page.html#tricky`). An item is freed after 2 right-first-time answers on 2 different days.
+
+**Grown-ups** shows questions, % right first time and tricky count per topic this week. Reset clears everything.

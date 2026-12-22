@@ -74,6 +74,23 @@ button,input{font:inherit;color:inherit}
 .menu.pink .ico{background:var(--pearl)}
 .link-btn{border:0;background:none;cursor:pointer;font-weight:800;font-size:14px;color:var(--teal);padding:10px 16px;align-self:center;margin-top:auto;min-height:44px}
 
+/* lagoon map */
+.sec-h{font-weight:800;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-soft);margin:6px 2px -4px}
+.map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;box-shadow:0 4px 0 var(--foam);min-width:0}
+.tile .t-top{display:flex;align-items:center;gap:8px}
+.tile .t-ico{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:18px;flex-shrink:0}
+.tile b{font-family:var(--display);font-weight:700;font-size:16px;line-height:1.1}
+.tile small{font-size:12px;font-weight:700;color:var(--ink-soft)}
+.tile .meter{height:6px;border-radius:3px;background:var(--unseen);overflow:hidden}
+.tile .meter i{display:block;height:100%;background:var(--teal)}
+.tile.wide{grid-column:1 / -1}
+.topic-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid var(--unseen)}
+.topic-row:last-child{border-bottom:0}
+.topic-row a{color:var(--teal);font-weight:800;text-decoration:none}
+.tbtn.p2{box-shadow:0 4px 0 var(--gold)}
+.tbtn.p2.on{box-shadow:0 4px 0 var(--teal-deep);outline:2px solid var(--gold);outline-offset:-2px}
+
 /* question */
 .qcard{background:var(--card);border-radius:28px;padding:20px 16px;box-shadow:0 6px 0 var(--foam);display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;overflow:hidden}
 .qcard .deco{position:absolute;left:16px;top:14px}
@@ -190,6 +207,7 @@ button,input{font:inherit;color:inherit}
 </head>
 <body>
 <main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
 <script>
 (function(){
 /* ---------- constants ---------- */
@@ -197,6 +215,13 @@ const SLOW = 8000;            /* longer than this counts as slow */
 const DAY_PRACTICE = 20;      /* practice questions that count as a day */
 const GOAL_DAYS = 4;
 const TABLES = [2,3,4,5,6,7,8,9,10,11,12];
+const P2 = [2,3,4,5,10];
+const MAP = [
+  ['Numbers', [['numbers.html','Numbers to 1000','#','#C6EEE8','#0A5660','numbers'],['sums.html','Shell Sums','+−','#FDE3DC','#8E2E1F','sums'],['words.html','Word Problems','▭','#EEE8FA','#4E3290','words']]],
+  ['Measuring', [['money.html','Shell Shop','$','#FFF1D6','#7A5A12','money'],['clock.html','Tide Clock','◷','#DCE9F6','#1D4E80','time'],['measure.html','Measuring Reef','↔','#DDF0DF','#2A6537','measure']]],
+  ['Shapes and data', [['fractions.html','Fractions','½','#F7D6E0','#5E1E3C','fractions'],['shapes.html','Shapes & Graphs','▲','#FDE3DC','#8E2E1F','shapes']]],
+  ['English', [['english.html','Seahorse Spelling','abc','#EEE8FA','#4E3290','english']]]
+];
 const FISH = [['#C9452F','#E8735E'],['#0E7480','#2FA3A8'],['#6D4BB8','#9A7BE0'],['#B98A15','#F7C948'],['#8C2F5A','#E58FB0']];
 const PRAISE = ['Fin-tastic!','Shell yes!','Splash-tastic!','You’re fin-credible!','Whale done!'];
 const KEY = 'mermaid-times-v1';
@@ -223,7 +248,7 @@ function dayKey(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d
 function monday(d){ d = new Date(d || new Date()); d.setHours(12,0,0,0); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d; }
 function weekDays(d){ const m = monday(d); return range(0,6).map(i => { const x = new Date(m); x.setDate(m.getDate()+i); return x; }); }
 function dayRec(k){ return D.days[k] || (D.days[k] = {pq:0, races:0, q:0, right:0}); }
-function dayDone(k){ const r = D.days[k]; return !!r && (r.races >= 1 || r.pq >= DAY_PRACTICE); }
+function dayDone(k){ const r = D.days[k]; return (!!r && (r.races >= 1 || r.pq >= DAY_PRACTICE)) || (window.Lagoon ? Lagoon.dayDone(k) : false); }
 function weekCount(d){ return weekDays(d).filter(x => dayDone(dayKey(x))).length; }
 function weekKey(d){ return dayKey(monday(d)); }
 function weeksWon(){
@@ -306,13 +331,14 @@ function homeView(){
   const tre = D.treasure ? `<b>${esc(D.treasure)}</b>` : 'a treasure you choose with Daddy';
   const left = GOAL_DAYS - n;
   const tricky = trickyList().length, freed = freedThisWeek().length;
-  const todayLine = dayDone(today) ? 'Today counts already. Extra swims still catch tricky fish!' : `Today: finish one race or ${DAY_PRACTICE} practice questions.`;
+  const todayLine = dayDone(today) ? 'Today counts already. Extra swims still catch tricky fish!' : `Today: finish one game anywhere on the lagoon map, a times-table race, or ${DAY_PRACTICE} practice questions.`;
+  const others = window.Lagoon ? Object.keys(Lagoon.TOPICS).filter(t => t !== 'tables').reduce((a, t) => a + Lagoon.trickyList(t).length, 0) : 0;
   return `
   <div class="top">
     <div class="hello"><div class="avatar">${I.tail}</div><span>${D.name ? 'Hi, ' + esc(D.name) + '!' : 'Hi, little mermaid!'}</span></div>
     <div class="pill">${I.chest(18)}<span>${weeksWon()} ${weeksWon() === 1 ? 'week' : 'weeks'} won</span></div>
   </div>
-  <div class="brand"><h1>Mermaid Times</h1><p>Swim through every table, 2 to 12</p></div>
+  <div class="brand"><h1>Mermaid Times</h1><p>Primary 2 maths under the sea</p></div>
   <div class="card raised">
     <div class="top" style="align-items:baseline"><h2>This week’s swim</h2><span style="font-weight:800;font-size:14px;color:var(--coral)">${Math.min(n, 7)} of ${GOAL_DAYS} days</span></div>
     <div class="week">${days.map(d => {
@@ -322,12 +348,16 @@ function homeView(){
     <div class="treasure ${won ? 'won' : ''}">${I.chest()}<div>${won ? 'Goal reached! Claim your treasure: ' + tre : `<b>${left} more ${left === 1 ? 'day' : 'days'}</b> unlocks this week’s treasure: ${tre}`}</div></div>
     <p class="muted small">${todayLine}</p>
   </div>
+  <div class="sec-h">Times tables</div>
   <button class="menu" data-act="practice"><span class="ico">${fishSvg(['#0E7480','#0E7480'], 34)}</span><span class="txt"><span class="name">Practice Lagoon</span><span class="desc">No clock · ${DAY_PRACTICE} questions counts as a day</span></span></button>
-  <button class="menu teal" data-act="go" data-arg="pick"><span class="ico">${I.clock}</span><span class="txt"><span class="name">Race the Tide</span><span class="desc">One table or a mix · beat your best</span></span></button>
-  <button class="menu pink" data-act="go" data-arg="tricky"><span class="ico">${fishSvg(['#C9452F','#E8735E'], 34)}</span><span class="txt"><span class="name">Tricky Fish</span><span class="desc">${tricky ? tricky + ' to catch' : 'None right now'}${freed ? ' · ' + freed + ' set free this week' : ''}</span></span></button>
-  <a class="menu" href="sums.html" style="text-decoration:none;color:inherit;box-shadow:0 5px 0 #F3C4D0"><span class="ico" style="background:var(--coral-tint)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C9452F" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M3 7h8M13 17h8"/></svg></span><span class="txt"><span class="name">Shell Sums</span><span class="desc">Add and take away · no clock</span></span></a>
-  <a class="menu" href="chinese.html" style="text-decoration:none;color:inherit;box-shadow:0 5px 0 #F3C4D0"><span class="ico" style="background:var(--pearl);font-family:'Kaiti SC','STKaiti','PingFang SC',serif;font-size:28px;color:#8C2F5A">听</span><span class="txt"><span class="name">Pearl Tingxie</span><span class="desc">Chinese spelling · 听写 15 to 19</span></span></a>
-  <a class="menu" href="english.html" style="text-decoration:none;color:inherit;box-shadow:0 5px 0 #D9CCF2"><span class="ico" style="background:#EEE8FA;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;color:#6D4BB8">abc</span><span class="txt"><span class="name">Seahorse Spelling</span><span class="desc">English spelling and word meanings</span></span></a>
+  <button class="menu teal" data-act="go" data-arg="pick"><span class="ico">${I.clock}</span><span class="txt"><span class="name">Race the Tide</span><span class="desc">P2 tables 2, 3, 4, 5, 10 · bonus 6 to 12</span></span></button>
+  <button class="menu pink" data-act="go" data-arg="tricky"><span class="ico">${fishSvg(['#C9452F','#E8735E'], 34)}</span><span class="txt"><span class="name">Tricky Fish</span><span class="desc">${tricky + others ? (tricky + others) + ' to catch' : 'None right now'}${freed ? ' · ' + freed + ' set free this week' : ''}</span></span></button>
+  ${MAP.map(([sec, items]) => `<div class="sec-h">${sec}</div><div class="map">${items.map(([href, name, ico, bg, fg, topic], k) => {
+    const ws = window.Lagoon ? Lagoon.weekStats(topic) : {q:0, first:0};
+    const pct = ws.q ? Math.round(100 * ws.first / ws.q) : 0;
+    return `<a class="tile ${items.length === 1 || (items.length === 3 && k === 2) ? 'wide' : ''}" href="${href}"><span class="t-top"><span class="t-ico" style="background:${bg};color:${fg}">${ico}</span><b>${name}</b></span><small>${ws.q ? ws.q + ' this week · ' + pct + '% first time' : 'Not tried this week'}</small><span class="meter"><i style="width:${pct}%"></i></span></a>`; }).join('')}</div>`).join('')}
+  <div class="sec-h">Chinese</div>
+  <a class="menu" href="chinese.html" style="text-decoration:none;color:inherit;box-shadow:0 5px 0 #F3C4D0"><span class="ico" style="background:var(--pearl);font-family:'Kaiti SC','STKaiti','PingFang SC',serif;font-size:28px;color:#8C2F5A">听</span><span class="txt"><span class="name">Pearl Tingxie</span><span class="desc">Chinese spelling · not part of the weekly goal</span></span></a>
   <button class="link-btn" data-act="go" data-arg="gate">Grown-ups</button>`;
 }
 
@@ -366,7 +396,7 @@ function practiceView(){
   }
   const mode = P.mode === 'tricky' ? `<div class="chips"><span class="chip on">Catching tricky fish</span><button class="chip" data-act="pmode" data-arg="normal">Back to tables</button></div>`
     : `<div class="chips"><button class="chip" data-act="ptables">Tables: ${D.practice.tables.join(' · ') || 'none'}</button><button class="chip ${D.practice.tricky ? 'on' : ''}" data-act="ptricky">Mix in tricky fish</button><button class="chip ${D.practice.both ? 'on' : ''}" data-act="pboth">Both ways</button></div>`;
-  const panel = P.panel ? `<div class="card"><h2>Practise these tables</h2><div class="tablegrid">${TABLES.map(t => `<button class="tbtn ${D.practice.tables.includes(t) ? 'on' : ''}" data-act="ptab" data-arg="${t}" aria-pressed="${D.practice.tables.includes(t)}"><span class="n">${t}×</span></button>`).join('')}</div><button class="btn teal" data-act="ptables">Done</button></div>` : '';
+  const panel = P.panel ? `<div class="card"><h2>Practise these tables</h2><p class="muted small">Gold edge = P2 tables.</p><div class="tablegrid">${TABLES.map(t => `<button class="tbtn ${P2.includes(t) ? 'p2' : ''} ${D.practice.tables.includes(t) ? 'on' : ''}" data-act="ptab" data-arg="${t}" aria-pressed="${D.practice.tables.includes(t)}"><span class="n">${t}×</span></button>`).join('')}</div><button class="btn teal" data-act="ptables">Done</button></div>` : '';
   return `
   ${header('Practice Lagoon', right)}
   <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
@@ -415,8 +445,8 @@ function pickView(){
     return `${header('Race the Tide')}${tabs}
     <p class="muted">Pick a table. All 12 facts come in a random order.</p>
     <div class="tablegrid">${TABLES.map(t => { const bb = bestFor('single:' + t);
-      return `<button class="tbtn ${t === PICK.single ? 'on sel' : ''}" data-act="psingle" data-arg="${t}"><span class="n">${t}×</span><span class="b">${bb ? bb.score.toLocaleString() : 'New'}</span></button>`; }).join('')}</div>
-    <p class="muted small">The number under each table is her best score.</p>
+      return `<button class="tbtn ${P2.includes(t) ? 'p2' : ''} ${t === PICK.single ? 'on sel' : ''}" data-act="psingle" data-arg="${t}"><span class="n">${t}×</span><span class="b">${bb ? bb.score.toLocaleString() : 'New'}</span></button>`; }).join('')}</div>
+    <p class="muted small">Gold edge = P2 tables (2, 3, 4, 5, 10). The others are bonus. The number under each table is her best score.</p>
     <div class="card" style="margin-top:auto">
       <h2>${PICK.single} times table</h2>
       <p class="muted">12 questions, ${PICK.single} × 1 to ${PICK.single} × 12, shuffled</p>
@@ -428,8 +458,8 @@ function pickView(){
   const trickyTags = [];
   PICK.mixed.forEach(t => range(1,12).filter(x => peek(t,x)?.tricky).slice(0, 2).forEach(x => trickyTags.push(`${t} × ${x}`)));
   return `${header('Race the Tide')}${tabs}
-  <p class="muted">Pick 2 or more tables to mix together.</p>
-  <div class="tablegrid">${TABLES.map(t => `<button class="tbtn ${PICK.mixed.includes(t) ? 'on' : ''}" data-act="pmix" data-arg="${t}" aria-pressed="${PICK.mixed.includes(t)}"><span class="n">${t}×</span></button>`).join('')}</div>
+  <div class="top"><p class="muted">Pick 2 or more tables to mix together.</p><button class="chip" data-act="p2mix" style="background:var(--sand);color:var(--sand-ink)">All P2 tables</button></div>
+  <div class="tablegrid">${TABLES.map(t => `<button class="tbtn ${P2.includes(t) ? 'p2' : ''} ${PICK.mixed.includes(t) ? 'on' : ''}" data-act="pmix" data-arg="${t}" aria-pressed="${PICK.mixed.includes(t)}"><span class="n">${t}×</span></button>`).join('')}</div>
   <div class="card">
     <h2>${PICK.mixed.length ? PICK.mixed.slice().sort((a,b) => a-b).map(t => t + '×').join(' · ') + ' mixed' : 'No tables picked'}</h2>
     <div class="stat3"><div><strong>${plan.total}</strong><span>questions</span></div><div><strong>${plan.total - plan.tricky}</strong><span>shuffled</span></div><div class="hot"><strong>${plan.tricky}</strong><span>tricky fish</span></div></div>
@@ -569,9 +599,10 @@ function trickyView(){
     const other = peek(t.b, t.a);
     if (t.a !== t.b && other && !other.tricky && other.streak >= 2 && f.streak === 0) why += ` · ${t.b} × ${t.a} is fine`;
     return `<div class="fish">${fishSvg(fishColor(t.a, t.b))}<div class="txt"><span class="fact">${t.a} × ${t.b}</span><span class="why">${why}</span></div><div class="dots3" aria-label="${s} of 3 caught">${[0,1,2].map(i => `<i class="${i < s ? 'on' : ''}"></i>`).join('')}</div></div>`;
-  }).join('')}</div>` : `<div class="empty">${fishSvg(FISH[1], 80)}<b>No tricky fish!</b><p class="muted">Every fact she has tried is swimming happily. New ones appear when an answer is wrong or takes more than 8 seconds.</p></div>`}
+  }).join('')}</div>` : `<div class="empty">${fishSvg(FISH[1], 80)}<b>No tricky times-table fish!</b><p class="muted">New ones appear when an answer is wrong or takes more than 8 seconds. Tricky ones from the other games are listed below.</p></div>`}
   ${freed.length ? `<div class="card" style="background:var(--foam)"><h2 style="color:var(--foam-ink)">Set free this week</h2><div class="tags">${freed.map(([a,b]) => `<span class="tag free">${a} × ${b}</span>`).join('')}</div></div>` : ''}
-  ${list.length ? `<button class="btn coral" data-act="practice" data-arg="tricky" style="margin-top:auto;flex:none">Catch them now</button>` : ''}`;
+  ${list.length ? `<button class="btn coral" data-act="practice" data-arg="tricky" style="flex:none">Catch them now</button>` : ''}
+  ${window.Lagoon ? Object.entries(Lagoon.TOPICS).filter(([t]) => t !== 'tables' && t !== 'english' && t !== 'sums').map(([t, info]) => { const tl = Lagoon.trickyList(t); return tl.length ? `<div class="card"><div class="top" style="align-items:center"><h2>${info.name}</h2><a class="btn coral" style="flex:none;min-height:40px;font-size:14px;text-decoration:none" href="${info.page}#tricky">Practise ${tl.length}</a></div><div class="tags">${tl.slice(0, 8).map(x => `<span class="tag">${esc(x.label)}</span>`).join('')}</div></div>` : ''; }).join('') : ''}`;
 }
 
 /* ---------- grown-ups ---------- */
@@ -625,6 +656,14 @@ function parentView(){
   return `${header('Grown-ups')}
   <div class="stat3"><div style="background:var(--card)"><strong>${w.days} of ${GOAL_DAYS}</strong><span>days this week</span></div><div style="background:var(--card)"><strong>${w.q}</strong><span>questions</span></div><div style="background:var(--card)"><strong>${w.pct === null ? '–' : w.pct + '%'}</strong><span>right</span></div></div>
   <div class="card">
+    <h2>All topics this week</h2>
+    ${window.Lagoon ? Object.entries(Lagoon.TOPICS).map(([t, info]) => {
+      const ws = t === 'tables' ? {q:w.q, first:null} : Lagoon.weekStats(t);
+      const tr = t === 'tables' ? trickyList().length : Lagoon.trickyList(t).length;
+      const pct = t === 'tables' ? (w.pct === null ? '–' : w.pct + '%') : ws.q ? Math.round(100 * ws.first / ws.q) + '%' : '–';
+      return `<div class="topic-row"><span><b>${info.name}</b><br><span class="muted small">${ws.q} questions · ${pct} ${t === 'tables' ? 'right' : 'right first time'}</span></span><span class="muted small">${tr ? tr + ' tricky' : ''}</span>${t !== 'tables' ? `<a href="${info.page}">Open</a>` : '<span></span>'}</div>`; }).join('') : ''}
+  </div>
+  <div class="card">
     <h2>Every fact, both directions</h2>
     <p class="muted small">Row = number of groups, column = size of each group. 4 × 3 (4 groups of 3) is row 4, column 3. Tap a square for details.</p>
     <div style="overflow-x:auto"><div class="grid" style="min-width:300px">
@@ -649,7 +688,7 @@ function parentView(){
   <div class="card">
     <label for="treasure" style="font-weight:800;font-size:15px">This week’s treasure</label>
     <input class="text-in" id="treasure" maxlength="40" placeholder="What you agreed together" value="${esc(D.treasure)}" autocomplete="off">
-    <p class="muted small">Shows on her home screen. Goal: ${GOAL_DAYS} days, Monday to Sunday. A day is one finished race or ${DAY_PRACTICE} practice questions.</p>
+    <p class="muted small">Shows on her home screen. Goal: ${GOAL_DAYS} days, Monday to Sunday. A day is one finished game on the lagoon map, a times-table race, ${DAY_PRACTICE} times-table practice questions, or a spelling round. Chinese does not count.</p>
     <label for="kname" style="font-weight:800;font-size:15px">Her name</label>
     <input class="text-in" id="kname" maxlength="16" placeholder="Shown as Hi, …!" value="${esc(D.name)}" autocomplete="off">
   </div>
@@ -715,11 +754,12 @@ document.addEventListener('click', e => {
     case 'psingle': PICK.single = +arg; render(); break;
     case 'pmix': { const n = +arg; PICK.mixed = PICK.mixed.includes(n) ? PICK.mixed.filter(x => x !== n) : PICK.mixed.concat(n); render(); break; }
     case 'race': startRace(arg); break;
+    case 'p2mix': PICK.mixed = P2.slice(); render(); break;
     case 'cell': GR.cell = GR.cell === arg ? null : arg; render(); break;
     case 'reset':
       if (arg === 'ask') GR.confirmReset = true;
       else if (arg === 'no') GR.confirmReset = false;
-      else { D = fresh(); save(); GR.confirmReset = false; }
+      else { D = fresh(); save(); if (window.Lagoon) Lagoon.reset(); GR.confirmReset = false; }
       render(); break;
   }
 });
@@ -747,6 +787,7 @@ document.addEventListener('keydown', e => {
   screen === 'practice' ? practiceKey(k) : raceKey(k);
 });
 
+if (weekCount() >= GOAL_DAYS && checkGoal()) screen = 'goal';
 render();
 })();
 </script>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Word Problems</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>
+:root{--accent:#6D4BB8;--accent-deep:#4E3290;--accent-tint:#EEE8FA}
+.boxes .step{font-size:15px;color:var(--ink);background:var(--lilac-tint);border-radius:12px;padding:6px 10px;box-sizing:border-box}
+.choice svg{display:block}
+.fb svg{display:block;margin:8px auto 2px;background:#fff;border-radius:10px}
+</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick, shuffle} = Lagoon;
+const NAMES = ['Mia', 'Kai', 'Zara', 'Ben', 'Lily', 'Ryan', 'Nora', 'Ella'];
+const THINGS = ['shells', 'pearls', 'starfish', 'stickers', 'beads', 'sea-glass pieces'];
+const COL = ['#C6EEE8', '#F7D6E0', '#FFF1D6', '#EEE8FA'];
+
+/* ---------- bar model drawing ----------
+   rows: [{name, segs:[{v, label}]}]; top: {label} brace over row 0; diff: {label}; right: {label} brace over all rows */
+function bars(rows, o){
+  o = o || {};
+  const W = o.w || 290, nameW = 54, left = nameW + 6, maxV = Math.max(...rows.map(r => r.segs.reduce((a, s) => a + s.v, 0)), o.maxV || 0);
+  const sc = (W - left - (o.right ? 34 : 8)) / maxV, rowH = 30, gap = 30, topPad = o.top ? 34 : 10;
+  const H = topPad + rows.length * rowH + (rows.length - 1) * gap + 30;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar model">`;
+  const ends = [];
+  rows.forEach((r, ri) => {
+    const y = topPad + ri * (rowH + gap); let x = left;
+    s += `<text x="${nameW}" y="${y + 20}" text-anchor="end" font-family="Nunito" font-weight="800" font-size="12" fill="#3F6178">${r.name || ''}</text>`;
+    r.segs.forEach((sg, si) => {
+      const w = sg.v * sc;
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${rowH}" fill="${sg.fill || COL[(ri + si) % COL.length]}" stroke="#123B57" stroke-width="2"/>`;
+      if (sg.label !== undefined && sg.label !== '') s += `<text x="${x + w / 2}" y="${y + rowH + 16}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="13" fill="#123B57">${sg.label}</text>`;
+      x += w;
+    });
+    ends.push(x);
+  });
+  if (o.top){ const x2 = ends[0]; s += `<path d="M${left} ${topPad - 6}v-8h${x2 - left}v8" fill="none" stroke="#6D4BB8" stroke-width="2"/><text x="${(left + x2) / 2}" y="${topPad - 18}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="13" fill="#6D4BB8">${o.top}</text>`; }
+  if (o.diff){ const [a, b] = ends, y = topPad + rowH + gap; const x1 = Math.min(a, b), x2 = Math.max(a, b), ry = a < b ? topPad : y;
+    s += `<rect x="${x1}" y="${ry}" width="${x2 - x1}" height="${rowH}" fill="none" stroke="#6D4BB8" stroke-width="2" stroke-dasharray="5 4"/><text x="${(x1 + x2) / 2}" y="${ry + 20}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="13" fill="#6D4BB8">${o.diff}</text>`; }
+  if (o.right){ const x = Math.max(...ends) + 8, y1 = topPad + (rows.length - 1) * (rowH + gap) - 4, y2 = topPad + rows.length * rowH + (rows.length - 1) * gap + 4;
+    s += `<path d="M${x} ${y1}h8v${y2 - y1}h-8" fill="none" stroke="#6D4BB8" stroke-width="2"/><text x="${x + 13}" y="${(y1 + y2) / 2 + 5}" font-family="Nunito" font-weight="800" font-size="13" fill="#6D4BB8">${o.right}</text>`; }
+  return s + '</svg>';
+}
+const groups = (k, unitLabel, topLabel, name) => bars([{name, segs:Array.from({length:k}, (_, i) => ({v:1, label: i === 0 ? unitLabel : '', fill:'#C6EEE8'}))}], {top:topLabel});
+
+/* ---------- one-step problems (also used for "Which bar model?") ---------- */
+function oneStep(p){
+  if (!p){
+    const t = pick(['total', 'part', 'more', 'diff', 'times', 'share']), n = pick(NAMES), th = pick(THINGS);
+    if (t === 'times' || t === 'share'){ const k = pick([2, 3, 4, 5, 10]), each = rint(2, 10); p = {t, n, th, k, each}; }
+    else { const a = rint(25, 480), b = rint(12, 300); p = {t, n, th, a: Math.max(a, b + 10), b}; }
+  }
+  const {t, n, th} = p; let story, ans, model, op;
+  if (t === 'total'){ story = `${n} has ${p.a} red ${th} and ${p.b} blue ${th}. How many ${th} does ${n} have altogether?`; ans = p.a + p.b; op = `${p.a} + ${p.b}`; model = bars([{name:n, segs:[{v:p.a, label:p.a}, {v:p.b, label:p.b}]}], {top:'?'}); }
+  else if (t === 'part'){ const tot = p.a + p.b; story = `There are ${tot} ${th}. ${p.a} of them are pink. The rest are white. How many are white?`; ans = p.b; op = `${tot} − ${p.a}`; model = bars([{name:'', segs:[{v:p.a, label:p.a}, {v:p.b, label:'?'}]}], {top:tot}); }
+  else if (t === 'more'){ story = `${n} has ${p.a} ${th}. Her sister has ${p.b} more ${th} than ${n}. How many ${th} does her sister have?`; ans = p.a + p.b; op = `${p.a} + ${p.b}`; model = bars([{name:n, segs:[{v:p.a, label:p.a}]}, {name:'Sister', segs:[{v:p.a, label:p.a}, {v:p.b, label:p.b}]}], {right:'?'}); }
+  else if (t === 'diff'){ const big = p.a + p.b; const m = NAMES[(NAMES.indexOf(n) + 3) % NAMES.length]; story = `${n} has ${big} ${th}. ${m} has ${p.a} ${th}. How many more ${th} does ${n} have than ${m}?`; ans = p.b; op = `${big} − ${p.a}`; model = bars([{name:n, segs:[{v:big, label:big}]}, {name:m, segs:[{v:p.a, label:p.a}]}], {diff:'?'}); }
+  else if (t === 'times'){ story = `There are ${p.k} jars. Each jar has ${p.each} ${th}. How many ${th} are there in all?`; ans = p.k * p.each; op = `${p.k} × ${p.each}`; model = groups(p.k, p.each, '?', ''); }
+  else { const tot = p.k * p.each; story = `${n} shares ${tot} ${th} equally among ${p.k} friends. How many ${th} does each friend get?`; ans = p.each; op = `${tot} ÷ ${p.k}`; model = groups(p.k, '?', tot, ''); }
+  return {p, story, ans, model, op};
+}
+function solveMode(p){
+  const o = oneStep(p);
+  return {params:o.p, label:o.story.split('. ').slice(-1)[0].slice(0, 40), story:o.story, speak:o.story, type:'boxes', boxes:[{ans:o.ans, max:4}],
+    hint:`Draw the bar model: ${o.model}`, explain:`${o.model}${o.op} = <b>${o.ans}</b>`, explainRight:`${o.op} = ${o.ans}.`};
+}
+function modelMode(p){
+  const o = oneStep(p), others = shuffle(['total', 'part', 'more', 'diff', 'times', 'share'].filter(x => x !== o.p.t && !(o.p.t === 'total' && x === 'part') && !(o.p.t === 'part' && x === 'total'))).slice(0, 2);
+  const wrong = others.map(t => { const fake = oneStep(Object.assign({}, o.p, {t, k: o.p.k || pick([2, 3, 4, 5]), each: o.p.each || rint(2, 9), a: o.p.a || rint(25, 300), b: o.p.b || rint(10, 100)})); return {html:fake.model, ok:false}; });
+  return {params:o.p, label:'Bar model: ' + o.story.split('. ').slice(-1)[0].slice(0, 30), story:o.story, speak:o.story, ask:'Which bar model fits?', type:'choice', cols:1,
+    choices:[{html:o.model, ok:true}].concat(wrong), hint:'Is it parts of one whole, two things compared, or equal groups?',
+    explain:`This one fits: ${o.op} = <b>${o.ans}</b>.`, explainRight:`So ${o.op} = ${o.ans}.`};
+}
+
+/* ---------- two-step problems ---------- */
+function twoMode(p){
+  if (!p){
+    const t = pick(['addsub', 'moretot', 'fewertot', 'groupsadd', 'sharesub', 'money']), n = pick(NAMES), th = pick(THINGS);
+    if (t === 'groupsadd'){ p = {t, n, th, k:pick([2, 3, 4, 5, 10]), each:rint(3, 10), x:rint(5, 40)}; }
+    else if (t === 'sharesub'){ const k = pick([2, 3, 4, 5, 10]), each = rint(4, 10); p = {t, n, th, k, each, x:rint(1, each - 1)}; }
+    else if (t === 'addsub'){ const a = rint(120, 450), b = rint(30, 250); p = {t, n, th, a, b, c:rint(20, a + b - 20)}; }
+    else if (t === 'money'){ const a = rint(25, 90); p = {t, n, th, a, b:rint(5, a - 5)}; }
+    else { const a = rint(60, 400), b = rint(15, Math.min(250, a - 10)); p = {t, n, th, a, b}; }
+  }
+  const {t, n, th} = p; let story, s1, s2, q1, q2, a1, a2, model, how, unit = '';
+  if (t === 'addsub'){ story = `${n} had ${p.a} ${th}. She found ${p.b} more. Then she gave ${p.c} to her friend. How many ${th} does ${n} have now?`; a1 = p.a + p.b; a2 = a1 - p.c; q1 = `How many after finding more?`; q2 = 'How many now?'; s1 = `${p.a} + ${p.b} = ${a1}`; s2 = `${a1} − ${p.c} = ${a2}`; model = bars([{name:'', segs:[{v:p.a, label:p.a}, {v:p.b, label:p.b}]}], {top:'?'}); }
+  else if (t === 'moretot'){ story = `Box A has ${p.a} ${th}. Box B has ${p.b} more ${th} than Box A. How many ${th} are there in both boxes?`; a1 = p.a + p.b; a2 = p.a + a1; q1 = 'How many in Box B?'; q2 = 'How many in both boxes?'; s1 = `${p.a} + ${p.b} = ${a1}`; s2 = `${p.a} + ${a1} = ${a2}`; model = bars([{name:'Box A', segs:[{v:p.a, label:p.a}]}, {name:'Box B', segs:[{v:p.a, label:''}, {v:p.b, label:p.b}]}], {right:'?'}); }
+  else if (t === 'fewertot'){ story = `There are ${p.a} crabs on the beach. There are ${p.b} fewer starfish than crabs. How many crabs and starfish are there altogether?`; a1 = p.a - p.b; a2 = p.a + a1; q1 = 'How many starfish?'; q2 = 'How many altogether?'; s1 = `${p.a} − ${p.b} = ${a1}`; s2 = `${p.a} + ${a1} = ${a2}`; model = bars([{name:'Crabs', segs:[{v:p.a, label:p.a}]}, {name:'Starfish', segs:[{v:p.a - p.b, label:'?'}]}], {diff:p.b, right:'?'}); }
+  else if (t === 'groupsadd'){ story = `There are ${p.k} jars with ${p.each} ${th} in each jar. ${n} adds ${p.x} more ${th}. How many ${th} are there now?`; a1 = p.k * p.each; a2 = a1 + p.x; q1 = 'How many in the jars?'; q2 = 'How many now?'; s1 = `${p.k} × ${p.each} = ${a1}`; s2 = `${a1} + ${p.x} = ${a2}`; model = groups(p.k, p.each, '?', ''); }
+  else if (t === 'sharesub'){ const tot = p.k * p.each; story = `${n} shares ${tot} ${th} equally among ${p.k} friends. Each friend then gives away ${p.x}. How many ${th} does each friend have left?`; a1 = p.each; a2 = p.each - p.x; q1 = 'How many does each friend get?'; q2 = 'How many does each have left?'; s1 = `${tot} ÷ ${p.k} = ${a1}`; s2 = `${a1} − ${p.x} = ${a2}`; model = groups(p.k, '?', tot, ''); }
+  else { story = `A doll costs $${p.a}. A bag costs $${p.b} less than the doll. How much do the doll and the bag cost altogether?`; a1 = p.a - p.b; a2 = p.a + a1; q1 = 'How much is the bag?'; q2 = 'How much altogether?'; s1 = `$${p.a} − $${p.b} = $${a1}`; s2 = `$${p.a} + $${a1} = $${a2}`; unit = '$'; model = bars([{name:'Doll', segs:[{v:p.a, label:'$' + p.a}]}, {name:'Bag', segs:[{v:a1, label:'?'}]}], {diff:'$' + p.b, right:'?'}); }
+  return {params:p, label:story.split('. ').slice(-1)[0].slice(0, 40), story, speak:story, type:'boxes',
+    boxes:[{step:'Step 1: ' + q1, pre:unit, ans:a1, max:4}, {step:'Step 2: ' + q2, pre:unit, ans:a2, max:4}],
+    hint:`Find step 1 first. ${model}`, explain:`${model}Step 1: ${s1}. Step 2: ${s2}. The answer is <b>${unit}${a2}</b>.`, explainRight:`Step 1: ${s1}. Step 2: ${s2}.`};
+}
+
+Lagoon.game({topic:'words', title:'Word Problems', sub:'Bar models, one step and two steps', mixIcon:'▭',
+  brand:`<svg width="120" height="60" viewBox="0 0 120 60" aria-hidden="true"><rect x="6" y="10" width="62" height="18" fill="#C6EEE8" stroke="#123B57" stroke-width="2"/><rect x="68" y="10" width="40" height="18" fill="#F7D6E0" stroke="#123B57" stroke-width="2"/><rect x="6" y="36" width="62" height="18" fill="#C6EEE8" stroke="#123B57" stroke-width="2"/><rect x="68" y="36" width="40" height="18" fill="none" stroke="#6D4BB8" stroke-width="2" stroke-dasharray="4 3"/></svg>`,
+  modes:[
+    {id:'model', name:'Which bar model?', desc:'Pick the model that fits', icon:'▭', make:modelMode},
+    {id:'one', name:'One-step problems', desc:'+ − × ÷ stories', icon:'1', make:solveMode},
+    {id:'two', name:'Two-step problems', desc:'Step 1, then step 2', icon:'2', make:twoMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

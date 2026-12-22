@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Kelp Cake Fractions</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>
+:root{--accent:#8C2F5A;--accent-deep:#5E1E3C;--accent-tint:#F7D6E0}
+.f{display:inline-flex;flex-direction:column;align-items:center;font-family:var(--display);font-weight:800;line-height:1;vertical-align:middle;margin:0 4px}
+.f i{display:block;width:100%;min-width:22px;height:3px;border-radius:2px;background:currentColor;margin:3px 0}
+.f.big{font-size:32px}
+.sum{display:flex;align-items:center;justify-content:center;gap:4px;font-family:var(--display);font-weight:800;font-size:30px}
+.boxes .lbl .f{font-size:28px}
+svg .part{cursor:pointer}
+</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick, shuffle} = Lagoon;
+const F = (a, b, big) => `<span class="f ${big ? 'big' : ''}"><span>${a}</span><i></i><span>${b}</span></span>`;
+const DENS = [2, 3, 4, 5, 6, 8, 10, 12];
+const FILL = '#E58FB0', EMPTY = '#FFFFFF', EDGE = '#5E1E3C';
+function pie(n, on, size, clickable){
+  size = size || 180; const c = 100, r = 92;
+  let s = `<svg width="${size}" height="${size}" viewBox="0 0 200 200" role="img" aria-label="Circle cut into ${n} equal parts, ${on.length} shaded">`;
+  for (let i = 0; i < n; i++){
+    const a1 = (i / n) * 2 * Math.PI - Math.PI / 2, a2 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, big = 0;
+    const d = n === 1 ? `M${c} ${c - r}A${r} ${r} 0 1 1 ${c - .01} ${c - r}Z` : `M${c} ${c}L${(c + r * Math.cos(a1)).toFixed(2)} ${(c + r * Math.sin(a1)).toFixed(2)}A${r} ${r} 0 ${big} 1 ${(c + r * Math.cos(a2)).toFixed(2)} ${(c + r * Math.sin(a2)).toFixed(2)}Z`;
+    s += `<path ${clickable ? `class="part" data-act="c" data-arg="${i}"` : ''} d="${d}" fill="${on.includes(i) ? FILL : EMPTY}" stroke="${EDGE}" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  return s + '</svg>';
+}
+function strip(n, on, w, clickable){
+  w = w || 280; const h = 70, pw = (w - 8) / n;
+  let s = `<svg width="${w}" height="${h + 8}" viewBox="0 0 ${w} ${h + 8}" role="img" aria-label="Bar cut into ${n} equal parts, ${on.length} shaded">`;
+  for (let i = 0; i < n; i++) s += `<rect ${clickable ? `class="part" data-act="c" data-arg="${i}"` : ''} x="${4 + i * pw}" y="4" width="${pw}" height="${h}" fill="${on.includes(i) ? FILL : EMPTY}" stroke="${EDGE}" stroke-width="3"/>`;
+  return s + '</svg>';
+}
+const shape = (kind, n, on, clickable) => kind === 'pie' ? pie(n, on, 180, clickable) : strip(n, on, 280, clickable);
+const fracCheck = (a, b) => vals => { const x = +vals[0], y = +vals[1]; return y > 0 && x * b === a * y && (y === b || y < b); };
+
+function nameMode(p){
+  if (!p){ const n = pick(DENS), k = rint(1, n - 1); p = {n, k, kind: n > 8 ? 'strip' : pick(['pie', 'strip']), not: Math.random() < .3}; }
+  const on = shuffle([...Array(p.n).keys()]).slice(0, p.k).sort((a, b) => a - b);
+  p.on = p.on || on;
+  const a = p.not ? p.n - p.k : p.k;
+  return {params:p, label:`${p.not ? 'Not shaded' : 'Shaded'}: ${a}/${p.n}`, art:shape(p.kind, p.n, p.on), ask:`What fraction is ${p.not ? '<b>not</b> shaded' : 'shaded'}?`, type:'boxes', frac:true,
+    boxes:[{ans:a, max:2}, {ans:p.n, max:2}], checkAll:vals => +vals[1] === p.n && +vals[0] === a,
+    hint:'The bottom number is how many equal parts in all. The top number is how many parts you count.', explain:`There are ${p.n} equal parts and ${a} ${p.not ? 'are not shaded' : 'are shaded'}, so it is <b>${a}/${p.n}</b>.`, explainRight:`${a} out of ${p.n} equal parts.`};
+}
+function shadeMode(p){
+  if (!p){ const n = pick([3, 4, 5, 6, 8, 10]), k = rint(1, n - 1); p = {n, k, kind:n > 8 ? 'strip' : pick(['pie', 'strip'])}; }
+  return {params:p, label:`Shade ${p.k}/${p.n}`, ask:`Tap the parts to shade ${F(p.k, p.n, true)}`, type:'custom',
+    art:q => shape(p.kind, p.n, q.on, q.status === 'todo'),
+    custom:{
+      init(q){ q.on = []; }, html(q){ return `<p class="muted" style="text-align:center">${q.on.length} of ${p.n} parts shaded. Tap again to unshade.</p>`; },
+      act(q, arg){ const i = +arg; q.on = q.on.includes(i) ? q.on.filter(x => x !== i) : q.on.concat(i); },
+      check(q){ if (!q.on.length) return null; return q.on.length === p.k; }, reveal(q){ q.on = [...Array(p.k).keys()]; },
+      incomplete:'<b>Tap some parts first.</b>'
+    }, hint:`The bottom number ${p.n} tells you there are ${p.n} parts. Shade the top number: ${p.k}.`, explain:`Shade ${p.k} of the ${p.n} equal parts.`, explainRight:`${p.k} out of ${p.n} parts.`};
+}
+function compareMode(p){
+  if (!p){
+    if (Math.random() < .5){ const [a, b] = shuffle(DENS).slice(0, 2); p = {x:[1, a], y:[1, b], want:pick(['bigger', 'smaller'])}; }
+    else { const n = pick([5, 6, 8, 10, 12]), [a, b] = shuffle([...Array(n - 1).keys()].map(i => i + 1)).slice(0, 2); p = {x:[a, n], y:[b, n], want:pick(['bigger', 'smaller'])}; }
+  }
+  const vx = p.x[0] / p.x[1], vy = p.y[0] / p.y[1], xBig = vx > vy, okX = p.want === 'bigger' ? xBig : !xBig;
+  const unit = p.x[0] === 1 && p.y[0] === 1;
+  return {params:p, label:`${p.x.join('/')} or ${p.y.join('/')}?`, ask:`Which fraction is ${p.want}?`, type:'choice', keep:true,
+    choices:[{html:F(p.x[0], p.x[1], true), ok:okX}, {html:F(p.y[0], p.y[1], true), ok:!okX}],
+    hint: unit ? 'Cut a cake into more pieces and each piece gets smaller.' : 'Same bottom number? Then compare the top numbers.',
+    explain: unit ? `More parts means smaller parts, so 1/${Math.max(p.x[1], p.y[1])} is smaller than 1/${Math.min(p.x[1], p.y[1])}.<br>${pie(p.x[1], [0], 90)} ${pie(p.y[1], [0], 90)}` : `Both are cut into ${p.x[1]} parts. ${Math.max(p.x[0], p.y[0])} parts is more than ${Math.min(p.x[0], p.y[0])} parts.`, explainRight:''};
+}
+function addMode(p){
+  if (!p){ const n = pick([4, 5, 6, 7, 8, 9, 10, 12]), op = pick(['+', '−']); let a = rint(1, n - 1), b = rint(1, n - 1);
+    if (op === '+'){ while (a + b > n) b = rint(1, n - a); } else { if (b >= a){ const t = a; a = Math.max(a, b); b = Math.min(t, b); } if (a === b) a = Math.min(n, a + 1); }
+    p = {n, op, a, b}; }
+  const r = p.op === '+' ? p.a + p.b : p.a - p.b;
+  if (r <= 0) return null;
+  return {params:p, label:`${p.a}/${p.n} ${p.op} ${p.b}/${p.n}`, ask:'', type:'boxes', frac:true, fracPre:`<span class="sum">${F(p.a, p.n, true)} ${p.op} ${F(p.b, p.n, true)} =</span>`,
+    boxes:[{ans:r, max:2}, {ans:p.n, max:2}], checkAll:vals => +vals[1] > 0 && +vals[0] * p.n === r * +vals[1],
+    art:strip(p.n, [...Array(p.op === '+' ? r : p.a).keys()], 260),
+    hint:`The parts are all ${p.n}ths. Only ${p.op === '+' ? 'add' : 'take away'} the top numbers.`, explain:`${p.a} ${p.op} ${p.b} = ${r} parts, each a ${p.n}th, so <b>${r}/${p.n}</b>${r === p.n ? ', which is 1 whole' : ''}.`, explainRight:`${r}/${p.n}${r === p.n ? ' = 1 whole' : ''}.`};
+}
+function wholeMode(p){
+  if (!p) p = {n:pick(DENS), k:0}; if (!p.k) p.k = rint(1, p.n - 1);
+  return {params:p, label:`${p.k}/${p.n} and ? make 1 whole`, ask:`${F(p.k, p.n, true)} and how much more make 1 whole?`, type:'boxes', frac:true, boxes:[{ans:p.n - p.k, max:2}, {ans:p.n, max:2}],
+    checkAll:vals => +vals[1] === p.n && +vals[0] === p.n - p.k, art:strip(p.n, [...Array(p.k).keys()], 260),
+    hint:`1 whole is ${p.n}/${p.n}.`, explain:`1 whole = ${p.n}/${p.n}. ${p.n} − ${p.k} = ${p.n - p.k}, so <b>${p.n - p.k}/${p.n}</b> more.`, explainRight:`${p.k}/${p.n} + ${p.n - p.k}/${p.n} = 1 whole.`};
+}
+Lagoon.game({topic:'fractions', title:'Kelp Cake Fractions', sub:'Parts of a whole', mixIcon:'◔',
+  brand:pie(4, [0, 1, 2], 80),
+  modes:[
+    {id:'name', name:'What fraction?', desc:'Name the shaded part', icon:'◔', make:nameMode},
+    {id:'shade', name:'Shade it', desc:'Tap the parts to colour', icon:'✎', make:shadeMode},
+    {id:'compare', name:'Which is bigger?', desc:'Compare fractions', icon:'>', make:compareMode},
+    {id:'add', name:'Add and take away', desc:'Same bottom number', icon:'+', make:addMode},
+    {id:'whole', name:'Make 1 whole', desc:'How much more?', icon:'1', make:wholeMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

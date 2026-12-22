@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E7F6F7">
+<title>Numbers to 1000</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="lagoon.css">
+<style>
+.bignum{font-family:var(--display);font-weight:800;font-size:56px;line-height:1;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.bignum u{text-decoration-color:var(--coral);text-decoration-thickness:5px;text-underline-offset:8px}
+.words{font-size:22px;font-weight:800;text-align:center;line-height:1.35}
+.seq{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-family:var(--display);font-weight:800;font-size:26px}
+.seq span{background:var(--lagoon);border-radius:12px;padding:2px 10px;font-variant-numeric:tabular-nums}
+.seq span.gap{background:var(--coral-tint);color:var(--coral)}
+</style>
+</head>
+<body>
+<main class="app" id="app" aria-live="polite"></main>
+<script src="lagoon.js"></script>
+<script>
+(function(){
+const {rint, pick, shuffle} = Lagoon;
+const ONES = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const TENS = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function words(n){
+  if (n === 1000) return 'one thousand';
+  const h = Math.floor(n / 100), r = n % 100; let out = [];
+  if (h) out.push(ONES[h] + ' hundred');
+  if (r){ const w = r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? '-' + ONES[r % 10] : ''); out.push((h ? 'and ' : '') + w); }
+  return out.join(' ') || 'zero';
+}
+const randNum = () => { let n; do { n = rint(101, 999); } while (n % 100 === 0 && Math.random() < .7); return n; };
+
+function blocks(n){
+  const h = Math.floor(n / 100), t = Math.floor(n % 100 / 10), o = n % 10;
+  let x = 4, s = '';
+  for (let i = 0; i < h; i++){ s += `<g transform="translate(${x},4)"><rect width="50" height="50" fill="#C6EEE8" stroke="#0E7480" stroke-width="2"/>`; for (let k = 1; k < 10; k++) s += `<line x1="${k * 5}" y1="0" x2="${k * 5}" y2="50" stroke="#0E7480" stroke-width=".6"/><line x1="0" y1="${k * 5}" x2="50" y2="${k * 5}" stroke="#0E7480" stroke-width=".6"/>`; s += '</g>'; x += 56; }
+  if (h) x += 6;
+  for (let i = 0; i < t; i++){ s += `<g transform="translate(${x},4)"><rect width="6" height="50" fill="#F7D6E0" stroke="#8C2F5A" stroke-width="1.5"/>`; for (let k = 1; k < 10; k++) s += `<line x1="0" y1="${k * 5}" x2="6" y2="${k * 5}" stroke="#8C2F5A" stroke-width=".6"/>`; s += '</g>'; x += 9; }
+  if (t) x += 8;
+  for (let i = 0; i < o; i++){ const col = Math.floor(i / 5), row = i % 5; s += `<rect x="${x + col * 9}" y="${6 + row * 10}" width="7" height="7" fill="#FFF1D6" stroke="#B98A15" stroke-width="1.5"/>`; }
+  x += Math.ceil(o / 5) * 9 + 4;
+  return `<svg width="${Math.max(x, 60)}" height="60" viewBox="0 0 ${Math.max(x, 60)} 60" role="img" aria-label="${h} hundreds, ${t} tens and ${o} ones">${s}</svg>`;
+}
+const legend = '<div class="muted" style="font-size:13px;text-align:center">big square = 100 · long stick = 10 · small square = 1</div>';
+
+function placeMode(p){
+  if (!p) p = {n:randNum()};
+  const n = p.n, h = Math.floor(n / 100), t = Math.floor(n % 100 / 10), o = n % 10;
+  return {params:p, label:`${h} hundreds ${t} tens ${o} ones`, art:blocks(n) + legend, ask:'What number is this?', type:'boxes', boxes:[{ans:n, max:3}],
+    hint:'Count the hundreds, then the tens, then the ones.', explain:`${h} hundreds = ${h * 100}, ${t} tens = ${t * 10}, ${o} ones = ${o}. Together: <b>${n}</b>.`, explainRight:`${h * 100} + ${t * 10} + ${o} = ${n}.`};
+}
+function digitMode(p){
+  if (!p){ let n; do { n = randNum(); } while (new Set(String(n)).size < 3 || String(n).includes('0')); p = {n, pos:rint(0, 2), kind:pick(['value', 'split'])}; }
+  const n = p.n, d = String(n), h = +d[0], t = +d[1], o = +d[2];
+  if (p.kind === 'split') return {params:p, label:`${n} in hundreds, tens, ones`, ask:`<span class="bignum">${n}</span>`, type:'boxes',
+    boxes:[{ans:h, post:'hundreds', max:1}, {ans:t, post:'tens', max:1}, {ans:o, post:'ones', max:1}], hint:'The first digit is the hundreds.', explain:`${n} = <b>${h} hundreds, ${t} tens and ${o} ones</b>.`, explainRight:`${h} hundreds, ${t} tens and ${o} ones.`};
+  const dig = +d[p.pos], val = dig * [100, 10, 1][p.pos], name = ['hundreds', 'tens', 'ones'][p.pos];
+  const shown = d.split('').map((c, i) => i === p.pos ? `<u>${c}</u>` : c).join('');
+  return {params:p, label:`Value of ${dig} in ${n}`, ask:`<span class="bignum">${shown}</span><br>What is the value of the digit ${dig}?`, type:'boxes', boxes:[{ans:val, max:3}],
+    hint:'Which place is it in: hundreds, tens or ones?', explain:`The ${dig} is in the ${name} place, so it stands for <b>${val}</b>.`, explainRight:`The ${dig} is in the ${name} place.`};
+}
+function wordsMode(p){
+  if (!p) p = {n:randNum(), dir:pick(['toNum', 'toWords'])};
+  const n = p.n, w = words(n);
+  if (p.dir === 'toNum') return {params:p, label:w, ask:`<div class="words">${w}</div>Write it in numbers.`, type:'boxes', boxes:[{ans:n, max:3}], hint:'Hundreds first, then the tens and ones.', explain:`<b>${w}</b> = <b>${n}</b>`, explainRight:`${w} = ${n}.`};
+  const h = Math.floor(n / 100), r = n % 100;
+  const fakes = new Set();
+  [h * 100 + (r % 10) * 10 + Math.floor(r / 10), h * 10 + r % 10, (h * 100 + r + 10) % 1000, n + 1, n - 10].forEach(x => { if (x !== n && x > 0 && x < 1000 && words(x) !== w) fakes.add(x); });
+  const opts = shuffle([...fakes]).slice(0, 2);
+  return {params:p, label:`${n} in words`, ask:`<span class="bignum">${n}</span><br>Which is ${n} in words?`, type:'choice', cols:1, small:true,
+    choices:[{html:w, ok:true}].concat(opts.map(x => ({html:words(x), ok:false}))), hint:'Read the hundreds first.', explain:`${n} is <b>${w}</b>.`, explainRight:''};
+}
+function compareMode(p){
+  if (!p){
+    if (Math.random() < .5){ const a = randNum(); let b = pick([a + pick([1, 10, 100, 9, 90]), a - pick([1, 10, 100, 9]), Number(String(a).split('').reverse().join(''))]); if (b < 100 || b > 999 || b === a) b = a + 1; p = {kind:'sign', a, b}; }
+    else { const base = rint(2, 8) * 100 + rint(0, 9) * 10 + rint(0, 9); p = {kind:'most', vals:shuffle([base, base + rint(1, 9) * 10, base - rint(1, 9), base + 100 - rint(10, 90)]).slice(0, 3), want:pick(['greatest', 'smallest'])}; }
+  }
+  if (p.kind === 'sign'){
+    const sign = p.a > p.b ? '>' : p.a < p.b ? '<' : '=';
+    return {params:p, label:`${p.a} ? ${p.b}`, ask:`<span class="bignum" style="white-space:nowrap;font-size:44px">${p.a} ◯ ${p.b}</span><br>Which sign goes in the circle?`, type:'choice', cols:3, keep:true,
+      choices:['>', '<', '='].map(s => ({html:s, ok:s === sign})), hint:'Compare the hundreds first, then the tens, then the ones. The open mouth eats the bigger number.',
+      explain:`${p.a} is ${sign === '>' ? 'greater than' : sign === '<' ? 'smaller than' : 'equal to'} ${p.b}, so <b>${p.a} ${sign} ${p.b}</b>.`, explainRight:`${p.a} ${sign} ${p.b}.`};
+  }
+  const target = p.want === 'greatest' ? Math.max(...p.vals) : Math.min(...p.vals);
+  return {params:p, label:`Which is ${p.want}?`, ask:`Which number is the ${p.want}?`, type:'choice', cols:3, choices:p.vals.map(v => ({html:v, ok:v === target})),
+    hint:'Look at the hundreds digits first.', explain:`The ${p.want} is <b>${target}</b>.`, explainRight:''};
+}
+function patternMode(p){
+  if (!p){ const step = pick([1, 2, 5, 10, 10, 100, 50]) * pick([1, -1]); let start = rint(150, 850); if (step % 5 === 0) start = Math.round(start / 5) * 5; p = {start, step, gap:rint(2, 4)}; }
+  const seq = Array.from({length:5}, (_, i) => p.start + i * p.step);
+  if (seq.some(v => v < 0 || v > 1000)) return null;
+  const ans = seq[p.gap];
+  return {params:p, label:`${seq[0]}, ${seq[1]}, … pattern`, art:`<div class="seq">${seq.map((v, i) => i === p.gap ? '<span class="gap">?</span>' : `<span>${v}</span>`).join('')}</div>`, ask:'What number is missing?', type:'boxes', boxes:[{ans, max:4}],
+    hint:'How much does it change each time? Is it going up or down?', explain:`It goes ${p.step > 0 ? 'up' : 'down'} by ${Math.abs(p.step)} each time, so the missing number is <b>${ans}</b>.`, explainRight:`It goes ${p.step > 0 ? 'up' : 'down'} by ${Math.abs(p.step)} each time.`};
+}
+function moreMode(p){
+  if (!p) p = {n:randNum(), by:pick([1, 10, 100]), dir:pick(['more', 'less'])};
+  const ans = p.dir === 'more' ? p.n + p.by : p.n - p.by;
+  if (ans < 1 || ans > 1000) return null;
+  return {params:p, label:`${p.by} ${p.dir} than ${p.n}`, ask:`What is <b>${p.by} ${p.dir}</b> than ${p.n}?`, type:'boxes', boxes:[{ans, max:4}],
+    hint:p.by === 100 ? 'Change the hundreds digit.' : p.by === 10 ? 'Change the tens digit.' : 'Change the ones digit.', explain:`${p.n} ${p.dir === 'more' ? '+' : '−'} ${p.by} = <b>${ans}</b>.`, explainRight:`${p.n} ${p.dir === 'more' ? '+' : '−'} ${p.by} = ${ans}.`};
+}
+Lagoon.game({topic:'numbers', title:'Numbers to 1000', sub:'Place value, words and patterns', mixIcon:'#',
+  brand:blocks(234),
+  modes:[
+    {id:'place', name:'Count the blocks', desc:'Hundreds, tens and ones', icon:'▦', make:placeMode},
+    {id:'digit', name:'What is the digit worth?', desc:'The 8 in 583 is 80', icon:'8', make:digitMode},
+    {id:'words', name:'Numbers in words', desc:'Four hundred and seven', icon:'Aa', make:wordsMode},
+    {id:'compare', name:'Bigger or smaller?', desc:'> < = and ordering', icon:'>', make:compareMode},
+    {id:'more', name:'1, 10 or 100 more', desc:'More and less', icon:'±', make:moreMode},
+    {id:'pattern', name:'Number patterns', desc:'Find the missing number', icon:'…', make:patternMode}
+  ]});
+})();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
